@@ -1,39 +1,59 @@
 security:
-    # https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
-    # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
+
     providers:
-        users_in_memory: { memory: null }
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+
     firewalls:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
             security: false
-        main:
-            lazy: true
-            provider: users_in_memory
 
-            # activate different ways to authenticate
-            # https://symfony.com/doc/current/security.html#the-firewall
+        login:
+            pattern: ^/api/login
+            stateless: true
+            provider: app_user_provider
+            json_login:
+                check_path: /api/login
+                username_path: email
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
+        api:
+            pattern: ^/api
+            stateless: true
+            provider: app_user_provider
+            jwt: ~
 
-    # Easy way to control access for large sections of your site
-    # Note: Only the *first* access control that matches will be used
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/register, roles: PUBLIC_ACCESS }
+        - { path: ^/api/properties$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/properties/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/properties/units/.*/bookings, roles: PUBLIC_ACCESS }
+        - { path: ^/api/newsletter/subscribe, roles: PUBLIC_ACCESS }
+        - { path: ^/api/contact, roles: PUBLIC_ACCESS }
+        - { path: ^/api/reviews/property/.*, roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/messaging, roles: ROLE_USER }
+        - { path: ^/api/reviews, roles: ROLE_USER }
+        - { path: ^/api/admin, roles: ROLE_ADMIN }
+        - { path: ^/api/proprietaire, roles: ROLE_PROPRIETAIRE }
+        - { path: ^/api, roles: ROLE_USER }
 
 when@test:
     security:
         password_hashers:
-            # By default, password hashers are resource intensive and take time. This is
-            # important to generate secure password hashes. In tests however, secure hashes
-            # are not important, waste resources and increase test times. The following
-            # reduces the work factor to the lowest possible values.
+            # Par défaut, les fonctions de hachage des mots de passe consomment beaucoup de ressources et prennent du temps.
+            # Il est important de générer des hachages de mots de passe sécurisés. Cependant, lors des tests, les hachages sécurisés
+            # ne sont pas importantes, gaspillent des ressources et augmentent la durée des tests. Les éléments suivants
+            # réduit le facteur de travail aux valeurs les plus basses possibles.
             Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
                 algorithm: auto
-                cost: 4 # Lowest possible value for bcrypt
-                time_cost: 3 # Lowest possible value for argon
-                memory_cost: 10 # Lowest possible value for argon
+                cost: 4 # Valeur minimale possible pour bcrypt
+                time_cost: 3 # Valeur minimale possible pour l'argon
+                memory_cost: 10 # Valeur minimale possible pour l'argon
